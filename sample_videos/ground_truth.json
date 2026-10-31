@@ -1,0 +1,1 @@
+{"north": {"motorcycle": 1, "car": 7, "truck": 0, "bus": 5}, "south": {"motorcycle": 3, "car": 6, "truck": 0, "bus": 1}, "east": {"motorcycle": 2, "car": 3, "truck": 1, "bus": 0}, "west": {"motorcycle": 2, "car": 9, "truck": 3, "bus": 0}}

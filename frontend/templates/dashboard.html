@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block content %}
+<div class="row g-3 mb-3">
+  {% for lbl,icon,key in [('Total vehicles','car-front','total_vehicles'),('Cars','car-front-fill','totals.car'),('Motorcycles','bicycle','totals.motorcycle'),('Buses','bus-front','totals.bus'),('Trucks','truck','totals.truck')] %}
+  <div class="col-6 col-md-4 col-xl"><div class="cardx stat"><i class="bi bi-{{ icon }}"></i><div class="lbl">{{ lbl }}</div><div class="val" data-bind="{{ key }}">0</div></div></div>{% endfor %}
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="cardx stat"><i class="bi bi-activity"></i><div class="lbl">Worst-road density</div><div class="val" id="d-level">-</div><small class="text-secondary">Busiest: <span data-bind="busiest_road"></span></small></div></div>
+  <div class="col-6 col-xl-3"><div class="cardx stat"><i class="bi bi-traffic-light"></i><div class="lbl">Active green</div><div class="val" data-bind="signal.active_road">-</div><small class="text-secondary">Phase <span data-bind="signal.phase"></span> · next <span data-bind="signal.next_road"></span></small></div></div>
+  <div class="col-6 col-xl-3"><div class="cardx stat"><i class="bi bi-stopwatch"></i><div class="lbl">Signal countdown</div><div class="val" data-bind="signal.remaining">-</div><small class="text-secondary">seconds</small></div></div>
+  <div class="col-6 col-xl-3"><div class="cardx stat"><i class="bi bi-hdd-network"></i><div class="lbl">System / Emergency</div><div class="val fs-5 mt-2"><span class="dot"></span><span data-bind="system.status"></span> · <span id="d-emg">Clear</span></div><small class="text-secondary" id="d-det"></small></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-5"><div class="cardx"><h5 class="sec">Live junction</h5><div id="junction" class="text-center"></div></div></div>
+  <div class="col-lg-7"><div class="cardx"><h5 class="sec">Road density</h5><div id="road-cards" class="row g-3 mb-3"></div>
+    <h5 class="sec">Vehicles in zone (live)</h5><div style="height:200px"><canvas id="live-chart"></canvas></div></div></div>
+</div>{% endblock %}
+{% block scripts %}<script>
+const J=$("#junction"); initJunction(J);
+const colors={North:"#2dd4bf",South:"#38bdf8",East:"#facc15",West:"#f472b6"};
+const chart=new Chart($("#live-chart"),{type:"line",data:{labels:[],datasets:ROADS.map(r=>({label:r,data:[],borderColor:colors[r],tension:.35,pointRadius:0,borderWidth:2}))},
+ options:{maintainAspectRatio:false,animation:false,scales:{x:{display:false},y:{beginAtZero:true,grid:{color:"#243553"}}},plugins:{legend:{labels:{color:"#8fa3c0"}}}}});
+$("#road-cards").innerHTML=ROADS.map(r=>`<div class="col-6"><div class="p-2 rounded" style="background:var(--panel2)"><div class="d-flex justify-content-between"><b>${r}</b><span id="rs-${r}"></span></div>
+ <div class="bar my-2"><div id="rb-${r}"></div></div><small class="text-secondary"><span id="rc-${r}"></span> vehicles · score <span id="rsc-${r}"></span></small></div></div>`).join("");
+STMS.onState(s=>{
+ updateJunction(J,s); $("#d-level").innerHTML=lvlBadge(s.overall_level);
+ $("#d-emg").textContent=s.signal.emergency.active?"ACTIVE ("+s.signal.emergency.road+")":"Clear";
+ $("#d-det").textContent="Detector: "+s.system.detector;
+ ROADS.forEach(r=>{const x=s.roads[r];$("#rs-"+r).innerHTML=sigBadge(x.signal)+" "+lvlBadge(x.level);$("#rc-"+r).textContent=x.total;$("#rsc-"+r).textContent=x.score.toFixed(2);
+  const b=$("#rb-"+r);b.style.width=Math.min(100,x.score*100)+"%";b.style.background=LEVEL_COLOR[x.level];});
+ chart.data.labels.push("");chart.data.datasets.forEach((d,i)=>d.data.push(s.roads[ROADS[i]].total));
+ if(chart.data.labels.length>60){chart.data.labels.shift();chart.data.datasets.forEach(d=>d.data.shift());}chart.update("none");
+});</script>{% endblock %}

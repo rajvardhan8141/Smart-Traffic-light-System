@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block content %}
+<form id="sf" onsubmit="return save(event)"><div class="row g-3">
+ <div class="col-lg-6"><div class="cardx"><h5 class="sec">Camera &amp; video</h5>
+  <label class="form-label">Webcam index</label><input class="form-control mb-2" type="number" name="webcam_index">
+  {% for r in roads %}<label class="form-label">{{ r }} road source</label>
+  <div class="input-group mb-2"><select class="form-select" id="src-{{ r }}" style="max-width:140px"><option value="simulation">Simulation</option><option value="webcam">Webcam</option><option value="file">Video file</option></select>
+  <input class="form-control" id="path-{{ r }}" placeholder="video path, e.g. sample_videos/{{ r|lower }}.mp4"><button type="button" class="btn btn-outline-info" onclick="applySrc('{{ r }}')">Apply</button></div>{% endfor %}</div></div>
+ <div class="col-lg-6"><div class="cardx mb-3"><h5 class="sec">Detection</h5><div class="row g-2">
+  <div class="col-6"><label class="form-label">Confidence (0.05-0.95)</label><input class="form-control" type="number" step="0.01" name="confidence"></div>
+  <div class="col-6"><label class="form-label">Processing FPS</label><input class="form-control" type="number" name="process_fps"></div>
+  <div class="col-6"><label class="form-label">YOLO model</label><input class="form-control" name="yolo_model"></div>
+  <div class="col-6"><label class="form-label">Min blob area (fallback)</label><input class="form-control" type="number" name="min_blob_area"></div>
+  <div class="col-12"><label class="form-label">Custom emergency model path (needs an 'ambulance' class)</label><input class="form-control" name="emergency_model_path"></div></div></div>
+  <div class="cardx mb-3"><h5 class="sec">Traffic density thresholds</h5><div class="row g-2">
+  <div class="col-3"><label class="form-label">Low &lt;</label><input class="form-control" type="number" step="0.01" name="th_low"></div>
+  <div class="col-3"><label class="form-label">Medium &lt;</label><input class="form-control" type="number" step="0.01" name="th_medium"></div>
+  <div class="col-3"><label class="form-label">High &lt;</label><input class="form-control" type="number" step="0.01" name="th_high"></div>
+  <div class="col-3"><label class="form-label">Zone capacity (PCU)</label><input class="form-control" type="number" name="zone_capacity_pcu"></div></div></div>
+  <div class="cardx"><h5 class="sec">Signal timing &amp; system</h5><div class="row g-2">
+  {% for k,l in [('min_green','Min green'),('max_green','Max green'),('yellow','Yellow'),('all_red','All-red'),('max_wait','Max wait'),('emergency_max_hold','Emergency hold')] %}<div class="col-4"><label class="form-label">{{ l }} (s)</label><input class="form-control" type="number" name="{{ k }}"></div>{% endfor %}
+  <div class="col-6"><label class="form-label">Simulated demand ×</label><input class="form-control" type="number" step="0.1" name="demand_factor"></div>
+  <div class="col-6"><label class="form-label">Simulation speed ×</label><input class="form-control" type="number" step="0.5" name="sim_speed"></div>
+  <div class="col-12"><label class="form-label">System name</label><input class="form-control" name="system_name"></div></div></div></div>
+ <div class="col-12"><button class="btn btn-acc px-4" type="submit"><i class="bi bi-save"></i> Save settings</button></div>
+</div></form>{% endblock %}
+{% block scripts %}<script>
+(async()=>{const c=await api("/settings");$$("#sf [name]").forEach(i=>i.value=c[i.name]??"");
+ ROADS.forEach(r=>{$("#src-"+r).value=c["source_"+r];$("#path-"+r).value=c["path_"+r]||"";});})();
+async function save(e){e.preventDefault();const d={};$$("#sf [name]").forEach(i=>{if(i.value!=="")d[i.name]=i.value;});
+ try{await post("/settings",d);toast("Settings saved","success");}catch(x){}return false;}
+async function applySrc(r){await post("/source/"+r,{type:$("#src-"+r).value,path:$("#path-"+r).value});toast(r+" source applied","success");}
+</script>{% endblock %}

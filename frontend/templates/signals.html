@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block content %}
+<div class="row g-3">
+ <div class="col-lg-5"><div class="cardx text-center"><h5 class="sec">Four-way junction</h5><div id="junction"></div></div></div>
+ <div class="col-lg-7">
+  <div class="row g-3 mb-3">
+   <div class="col-md-4"><div class="cardx text-center"><div class="stat"><div class="lbl">Active road</div></div><div class="fs-3 fw-bold" data-bind="signal.active_road"></div><div id="ph"></div></div></div>
+   <div class="col-md-4"><div class="cardx text-center"><div class="stat"><div class="lbl">Remaining</div></div><div class="timer" data-bind="signal.remaining">-</div></div></div>
+   <div class="col-md-4"><div class="cardx text-center"><div class="stat"><div class="lbl">Next in queue</div></div><div class="fs-3 fw-bold" data-bind="signal.next_road"></div><small class="text-secondary">green time <span data-bind="signal.green_duration"></span>s</small></div></div>
+  </div>
+  <div class="cardx mb-3"><h5 class="sec">Control mode</h5>
+   <div class="btn-group mb-3"><button class="btn btn-outline-info" id="m-auto" onclick="setMode('auto')">Automatic (adaptive)</button><button class="btn btn-outline-info" id="m-manual" onclick="setMode('manual')">Manual</button></div>
+   <div class="d-flex gap-2 flex-wrap">{% for r in roads %}<button class="btn btn-outline-success" onclick="manual('{{ r }}')"><i class="bi bi-arrow-right-circle"></i> Green: {{ r }}</button>{% endfor %}</div>
+   <small class="text-secondary d-block mt-2">Manual selection always runs a safe yellow → all-red → green transition.</small></div>
+  <div class="cardx"><h5 class="sec">Signal timing configuration</h5>
+   <div class="row g-2">{% for k,l in [('min_green','Min green (s)'),('max_green','Max green (s)'),('yellow','Yellow (s)'),('all_red','All-red (s)'),('max_wait','Max wait / starvation (s)')] %}
+    <div class="col-6 col-md"><label class="form-label">{{ l }}</label><input class="form-control" type="number" id="f-{{ k }}"></div>{% endfor %}</div>
+   <button class="btn btn-acc mt-3" onclick="saveTiming(this)">Save timing</button></div>
+ </div>
+ <div class="col-12"><div class="cardx"><h5 class="sec">Waiting time &amp; status</h5><div class="row" id="road-status"></div></div></div>
+ <div class="col-12"><div class="cardx"><h5 class="sec">Signal log (stored in database)</h5>
+  <table class="table table-sm"><thead><tr><th>Time</th><th>Road</th><th>Phase</th><th>Mode</th><th>Event</th></tr></thead><tbody id="log"></tbody></table></div></div>
+</div>{% endblock %}
+{% block scripts %}<script>
+const J=$("#junction");initJunction(J);let filled=false;
+$("#road-status").innerHTML=ROADS.map(r=>`<div class="col-6 col-md-3"><b>${r}</b> <span id="s-${r}"></span><div class="small text-secondary">waiting <span id="w-${r}"></span>s · <span id="v-${r}"></span> vehicles</div></div>`).join("");
+STMS.onState(s=>{updateJunction(J,s);$("#ph").innerHTML=sigBadge(s.signal.phase==="ALL_RED"?"RED":s.signal.phase)+(s.signal.phase==="ALL_RED"?" <small>all-red</small>":"");
+ $("#m-auto").classList.toggle("active",s.signal.mode==="auto");$("#m-manual").classList.toggle("active",s.signal.mode==="manual");
+ ROADS.forEach(r=>{$("#s-"+r).innerHTML=sigBadge(s.roads[r].signal);$("#w-"+r).textContent=s.roads[r].wait;$("#v-"+r).textContent=s.roads[r].total;});
+ if(!filled){filled=true;api("/settings").then(c=>["min_green","max_green","yellow","all_red","max_wait"].forEach(k=>$("#f-"+k).value=c[k]));}});
+async function setMode(m){await post("/signals/auto",{mode:m});toast("Mode: "+m,"success");}
+async function manual(r){await post("/signals/manual",{road:r});toast("Switching to "+r+" (safe transition)","info");}
+async function saveTiming(b){busy(b,true);const d={};["min_green","max_green","yellow","all_red","max_wait"].forEach(k=>d[k]=$("#f-"+k).value);
+ try{await post("/settings",d);toast("Timing saved","success");}finally{busy(b,false);}}
+async function loadLog(){try{const rows=await api("/signals/history",{quiet:true});$("#log").innerHTML=rows.slice(0,15).map(r=>`<tr><td>${r.ts}</td><td>${r.road}</td><td>${r.state}</td><td>${r.mode}</td><td>${r.message}</td></tr>`).join("");}catch(e){}}
+loadLog();setInterval(loadLog,8000);
+</script>{% endblock %}

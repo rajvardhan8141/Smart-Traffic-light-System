@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% block content %}
+<div class="alert alert-warning py-2 small" id="sample-note" style="display:none"><i class="bi bi-info-circle"></i> Historical charts include <b>seeded demo data</b> (flagged <code>is_sample</code> in the database) alongside measured data from this session.</div>
+<div class="row g-3">
+ <div class="col-lg-8"><div class="cardx"><h5 class="sec">Average vehicles per hour of day</h5><div style="height:260px"><canvas id="c-hour"></canvas></div></div></div>
+ <div class="col-lg-4"><div class="cardx"><h5 class="sec">Vehicle categories</h5><div style="height:260px"><canvas id="c-cat"></canvas></div></div></div>
+ <div class="col-lg-7"><div class="cardx"><h5 class="sec">Daily traffic</h5><div style="height:240px"><canvas id="c-day"></canvas></div></div></div>
+ <div class="col-lg-5"><div class="cardx"><h5 class="sec">Road-wise comparison</h5><div style="height:240px"><canvas id="c-road"></canvas></div></div></div>
+ <div class="col-lg-4"><div class="cardx"><h5 class="sec">Peak traffic hours</h5><div id="peaks"></div></div></div>
+ <div class="col-lg-8"><div class="cardx"><h5 class="sec">Congestion report (hours per level)</h5><table class="table table-sm"><thead><tr><th>Road</th><th>LOW</th><th>MEDIUM</th><th>HIGH</th><th>VERY HIGH</th></tr></thead><tbody id="cong"></tbody></table></div></div>
+ <div class="col-12"><div class="cardx"><h5 class="sec">Historical records</h5>
+  <div class="d-flex gap-2 mb-2"><input type="date" class="form-control w-auto" id="h-date"><select class="form-select w-auto" id="h-road"><option value="">All roads</option>{% for r in roads %}<option>{{ r }}</option>{% endfor %}</select><button class="btn btn-acc" onclick="loadHist()">Filter</button></div>
+  <div style="max-height:320px;overflow:auto"><table class="table table-sm"><thead><tr><th>Hour</th><th>Road</th><th>Cars</th><th>Bikes</th><th>Buses</th><th>Trucks</th><th>Total</th><th>Level</th><th>Data</th></tr></thead><tbody id="hist"></tbody></table></div></div></div>
+</div>{% endblock %}
+{% block scripts %}<script>
+Chart.defaults.color="#8fa3c0";Chart.defaults.borderColor="#243553";
+const mk=(id,type,labels,data,label,colors)=>new Chart($(id),{type,data:{labels,datasets:[{label,data,backgroundColor:colors||"#2dd4bf",borderColor:"#2dd4bf",tension:.35,fill:type==="line"}]},options:{maintainAspectRatio:false,plugins:{legend:{display:type==="doughnut"}}}});
+(async()=>{let a;try{a=await api("/analytics");}catch(e){$("#sample-note").className="alert alert-danger py-2 small";$("#sample-note").style.display="block";$("#sample-note").textContent="Analytics unavailable: "+e.message+" (database not initialised - run python -m database.init_db).";return;}$("#sample-note").style.display=a.includes_sample_data?"block":"none";
+ mk("#c-hour","line",Object.keys(a.hourly).map(h=>h+":00"),Object.values(a.hourly),"Vehicles");
+ mk("#c-cat","doughnut",Object.keys(a.categories),Object.values(a.categories),"",["#2dd4bf","#38bdf8","#facc15","#f472b6"]);
+ mk("#c-day","bar",Object.keys(a.daily),Object.values(a.daily),"Vehicles");
+ mk("#c-road","bar",Object.keys(a.roads),Object.values(a.roads),"Vehicles",["#2dd4bf","#38bdf8","#facc15","#f472b6"]);
+ $("#peaks").innerHTML=a.peak_hours.map((p,i)=>`<div class="d-flex justify-content-between border-bottom py-2"><span>#${i+1} <b>${p.hour}</b></span><span>${p.avg_vehicles} veh/h</span></div>`).join("");
+ $("#cong").innerHTML=Object.entries(a.congestion).map(([r,l])=>`<tr><td>${r}</td><td>${l.LOW}</td><td>${l.MEDIUM}</td><td>${l.HIGH}</td><td>${l["VERY HIGH"]}</td></tr>`).join("");
+ loadHist();})();
+async function loadHist(){const q=new URLSearchParams();if($("#h-date").value)q.set("date",$("#h-date").value);if($("#h-road").value)q.set("road",$("#h-road").value);
+ let rows;try{rows=await api("/history?"+q,{quiet:true});}catch(e){return;}
+ $("#hist").innerHTML=rows.map(r=>`<tr><td>${r.ts}</td><td>${r.road}</td><td>${r.cars}</td><td>${r.motorcycles}</td><td>${r.buses}</td><td>${r.trucks}</td><td>${r.total}</td><td>${lvlBadge(r.level)}</td><td>${r.sample?"demo":"measured"}</td></tr>`).join("")||'<tr><td colspan=9 class="text-secondary">No records</td></tr>';}
+</script>{% endblock %}

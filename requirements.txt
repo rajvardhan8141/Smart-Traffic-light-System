@@ -1,0 +1,7 @@
+Flask>=3.0
+Flask-SocketIO>=5.3
+SQLAlchemy>=2.0
+opencv-python>=4.8
+numpy>=1.24
+# Optional but recommended: real YOLO detection (downloads yolov8n.pt on first run, needs internet once)
+ultralytics>=8.0

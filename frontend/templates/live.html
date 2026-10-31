@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+  <p class="text-secondary mb-0 me-auto">Each road runs detect → track → count. Sources: <b>simulation</b> (software queue model), <b>webcam</b>, or <b>video file</b>.</p>
+  <button class="btn btn-sm btn-acc" onclick="useSamples(this)"><i class="bi bi-film"></i> Use generated sample videos</button>
+  <button class="btn btn-sm btn-outline-secondary" onclick="allSim()">Reset all to simulation</button>
+</div>
+<div class="row g-3">{% for r in roads %}
+ <div class="col-xl-6"><div class="cardx">
+  <div class="d-flex justify-content-between mb-2"><h5 class="mb-0">{{ r }} Road</h5><span id="sg-{{ r }}"></span></div>
+  <img class="vid" src="/api/video_feed/{{ r }}" alt="{{ r }} feed">
+  <div class="row text-center my-2 small">
+   {% for c in ['car','motorcycle','bus','truck'] %}<div class="col-3"><div class="text-secondary">{{ c|capitalize }}</div><b id="cc-{{ r }}-{{ c }}">0</b></div>{% endfor %}</div>
+  <div class="small text-secondary mb-2">Counted total: <b id="ct-{{ r }}">0</b> · In zone: <b id="iz-{{ r }}">0</b> · Source: <b id="src-{{ r }}"></b> <span id="er-{{ r }}" class="text-warning"></span></div>
+  <div class="d-flex gap-2 flex-wrap">
+   <select class="form-select form-select-sm w-auto" id="sel-{{ r }}"><option value="simulation">Simulation</option><option value="webcam">Webcam</option></select>
+   <button class="btn btn-sm btn-outline-info" onclick="setSrc('{{ r }}')">Apply</button>
+   <label class="btn btn-sm btn-outline-secondary mb-0"><i class="bi bi-upload"></i> Upload video<input type="file" accept="video/*" hidden onchange="upl('{{ r }}',this)"></label>
+   <button class="btn btn-sm btn-outline-warning" onclick="post('/simulation/inject',{road:'{{ r }}',count:8}).then(()=>toast('Added 8 simulated vehicles','info'))">+8 vehicles</button>
+  </div></div></div>{% endfor %}</div>{% endblock %}
+{% block scripts %}<script>
+STMS.onState(s=>ROADS.forEach(r=>{const x=s.roads[r];$("#sg-"+r).innerHTML=sigBadge(x.signal)+" "+lvlBadge(x.level);
+ ["car","motorcycle","bus","truck"].forEach(c=>$(`#cc-${r}-${c}`).textContent=x.counts[c]||0);
+ $("#ct-"+r).textContent=x.cumulative_total;$("#iz-"+r).textContent=x.total;
+ $("#src-"+r).textContent=x.online?"video":x.source.type;$("#er-"+r).textContent=x.source.error||"";}));
+async function setSrc(r){await post("/source/"+r,{type:$("#sel-"+r).value});toast(r+" source updated","success");}
+async function upl(r,inp){const f=inp.files[0];if(!f)return;const fd=new FormData();fd.append("video",f);toast("Uploading…","info");
+ await api("/upload/"+r,{method:"POST",body:fd});toast(r+": video processing started","success");}
+async function useSamples(b){busy(b,true);for(const r of ROADS)await post("/source/"+r,{type:"file",path:"sample_videos/"+r.toLowerCase()+".mp4"});busy(b,false);toast("Sample videos running through the CV pipeline","success");}
+async function allSim(){for(const r of ROADS)await post("/source/"+r,{type:"simulation"});toast("Back to simulation","info");}
+</script>{% endblock %}

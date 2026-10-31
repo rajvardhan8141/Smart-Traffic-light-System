@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block content %}
+<div class="row g-3">
+ <div class="col-lg-5"><div class="cardx">
+  <h5 class="sec">Method A · Manual ambulance simulation</h5>
+  <div class="d-flex align-items-center gap-2 mb-3"><span class="fs-5" id="e-state"></span></div>
+  <label class="form-label">Approach road</label>
+  <select class="form-select mb-3" id="e-road">{% for r in roads %}<option>{{ r }}</option>{% endfor %}</select>
+  <div class="d-flex gap-2"><button class="btn btn-danger flex-fill" onclick="simulate(this)"><i class="bi bi-truck-front"></i> Simulate ambulance</button>
+  <button class="btn btn-outline-success flex-fill" onclick="clearE(this)"><i class="bi bi-check2-circle"></i> Clear &amp; resume</button></div>
+  <small class="text-secondary d-block mt-2">Priority runs through yellow → all-red → green so the transition stays safe.</small>
+ </div>
+ <div class="cardx mt-3"><h5 class="sec">Method B · AI recognition on uploaded video</h5>
+  <div class="alert alert-secondary py-2 small" id="ai-note"></div>
+  <div class="row g-2"><div class="col-5"><select class="form-select" id="ai-road">{% for r in roads %}<option>{{ r }}</option>{% endfor %}</select></div>
+  <div class="col-7"><input type="file" class="form-control" id="ai-file" accept="video/*"></div></div>
+  <button class="btn btn-acc mt-2" onclick="analyze(this)"><span class="spinner-border spinner-border-sm spinner-wrap"></span> Analyze video</button></div></div>
+ <div class="col-lg-7"><div class="cardx"><h5 class="sec">Emergency event history</h5>
+  <table class="table table-sm"><thead><tr><th>#</th><th>Road</th><th>Method</th><th>Conf.</th><th>Start</th><th>End</th><th>Status</th></tr></thead><tbody id="hist"></tbody></table></div></div>
+</div>{% endblock %}
+{% block scripts %}<script>
+STMS.onState(s=>{const e=s.signal.emergency;$("#e-state").innerHTML=e.active?`<span class="badge bg-danger">ACTIVE</span> ${e.road} road (${e.method})`:`<span class="badge bg-success">NORMAL</span> no emergency`;
+ $("#ai-note").textContent=s.system.emergency_ai?"AI model loaded: ambulance class available.":"Automatic ambulance recognition is unavailable: "+s.system.emergency_ai_reason;});
+async function simulate(b){busy(b,true);try{await post("/emergency/simulate",{road:$("#e-road").value});toast("Emergency priority initiated","warning");load();}finally{busy(b,false);}}
+async function clearE(b){busy(b,true);try{await post("/emergency/clear",{});toast("Returning to normal operation","success");setTimeout(load,500);}finally{busy(b,false);}}
+async function analyze(b){const f=$("#ai-file").files[0];if(!f)return toast("Choose a video first","warning");const fd=new FormData();fd.append("video",f);fd.append("road",$("#ai-road").value);
+ busy(b,true);try{const r=await api("/emergency/analyze-video",{method:"POST",body:fd});toast(r.detected?"Ambulance confirmed - priority activated":"No ambulance confirmed ("+r.frames_analyzed+" frames)",r.detected?"warning":"info");load();}finally{busy(b,false);}}
+async function load(){try{const rows=await api("/emergency/history",{quiet:true});$("#hist").innerHTML=rows.map(r=>`<tr><td>${r.id}</td><td>${r.road}</td><td>${r.method}</td><td>${r.confidence?r.confidence.toFixed(2):"-"}</td><td>${r.start}</td><td>${r.end||"-"}</td><td><span class="badge ${r.status==="ACTIVE"?"bg-danger":"bg-success"}">${r.status}</span></td></tr>`).join("")||'<tr><td colspan=7 class="text-secondary">No events yet</td></tr>';}catch(e){}}
+load();setInterval(load,5000);
+</script>{% endblock %}
